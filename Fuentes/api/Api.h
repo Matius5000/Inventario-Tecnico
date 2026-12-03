@@ -1,0 +1,170 @@
+#pragma once
+#include <iostream>
+#include <string>
+#include <vector>
+#include <fstream> // para leer el archivo openapi.json
+#include <sstream> // para pasar el archivo completo a un string
+#include "httplib.h"
+#include "../controlador/Controlador.h"
+
+class Api { // la API REST: recibe peticiones HTTP y le pide el trabajo al controlador
+private:
+    Controlador& ctrl;     // la API usa el mismo controlador que el menú
+    httplib::Server srv;   // el servidor web
+
+    // Convierte un Equipo a texto JSON
+    std::string aJson(const Equipo& e) {
+        return "{\"id\":" + std::to_string(e.id) +
+               ",\"tipo\":\""   + e.tipo   + "\"" +
+               ",\"marca\":\""  + e.marca  + "\"" +
+               ",\"serie\":\""  + e.serie  + "\"" +
+               ",\"estado\":\"" + e.estado + "\"}";
+    }
+
+    // Convierte un Mantenimiento a texto JSON (resuelto sale como true/false)
+    std::string aJson(const Mantenimiento& m) {
+        return "{\"id\":" + std::to_string(m.id) +
+               ",\"equipo_id\":"     + std::to_string(m.equipoId) +
+               ",\"fecha\":\""       + m.fecha       + "\"" +
+               ",\"descripcion\":\"" + m.descripcion + "\"" +
+               ",\"tecnico\":\""     + m.tecnico     + "\"" +
+               ",\"resuelto\":"      + (m.resuelto ? "true" : "false") + "}";
+    }
+
+    // Arma una respuesta JSON con un mensaje
+    std::string mensaje(const std::string& texto) {
+        return "{\"mensaje\":\"" + texto + "\"}";
+    }
+
+    // Convierte una lista a un arreglo JSON: [ {...}, {...} ]
+    // "template" = la misma función sirve para lista de Equipo y de Mantenimiento
+    template <typename T>
+    std::string aJsonLista(const std::vector<T>& lista) {
+        std::string json = "[";
+        for (size_t i = 0; i < lista.size(); i++) {
+            if (i > 0) json += ",";
+            json += aJson(lista[i]);
+        }
+        return json + "]";
+    }
+
+    // Búsqueda lineal: recorre la lista de equipos hasta encontrar el id.
+    // Si lo encuentra lo copia en "encontrado" y devuelve true
+    bool buscarEquipo(int id, Equipo& encontrado) {
+        for (const Equipo& e : ctrl.listar()) {
+            if (e.id == id) {
+                encontrado = e;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Lee un archivo de texto completo (se usa para Documentos/openapi.json)
+    std::string leerArchivo(const std::string& ruta) {
+        std::ifstream archivo(ruta);
+        std::stringstream contenido;
+        contenido << archivo.rdbuf(); // copia todo el archivo
+        return contenido.str();
+    }
+
+public:
+    Api(Controlador& c) : ctrl(c) {}
+
+    void iniciar(int puerto) {
+        // ===== SWAGGER (documentación y pruebas desde el navegador) =====
+
+        // GET /openapi.json -> la descripción de todos los endpoints (está en Documentos/openapi.json)
+        srv.Get("/openapi.json", [this](const httplib::Request& req, httplib::Response& res) {
+            std::string spec = leerArchivo("../Documentos/openapi.json"); // igual que inventario.sql, se lee desde Fuentes/
+            if (spec.empty()) {
+                res.status = 404;
+                res.set_content(mensaje("No se encontro Documentos/openapi.json"), "application/json");
+                return;
+            }
+            res.set_content(spec, "application/json");
+        });
+
+        // GET / -> página de Swagger UI (la dirección principal). Swagger se descarga de internet (CDN)
+        // y lee /openapi.json para dibujar los botones "Try it out"
+        srv.Get("/", [](const httplib::Request& req, httplib::Response& res) {
+            std::string html = R"(<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>API Inventario - Swagger</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({ url: "/openapi.json", dom_id: "#swagger-ui" });
+  </script>
+</body>
+</html>)";
+            res.set_content(html, "text/html");
+        });
+
+        // ===== ENDPOINTS DEL INVENTARIO =====
+
+        // GET /equipos -> lista todos (READ)
+        srv.Get("/equipos", [this](const httplib::Request& req, httplib::Response& res) {
+            res.set_content(aJsonLista(ctrl.listar()), "application/json");
+        });
+
+        // GET /equipos/:id -> busca uno con búsqueda lineal (READ)
+        srv.Get("/equipos/:id", [this](const httplib::Request& req, httplib::Response& res) {
+            int id = std::stoi(req.path_params.at("id"));
+            Equipo e;
+            if (!buscarEquipo(id, e)) {
+                res.status = 404; // no encontrado
+                res.set_content(mensaje("No existe un equipo con ese id"), "application/json");
+                return;
+            }
+            res.set_content(aJson(e), "application/json");
+        });
+
+        // GET /equipos/:id/mantenimientos -> mantenimientos de un equipo (relación 1 a muchos)
+        srv.Get("/equipos/:id/mantenimientos", [this](const httplib::Request& req, httplib::Response& res) {
+            int id = std::stoi(req.path_params.at("id"));
+            Equipo e;
+            if (!buscarEquipo(id, e)) { // primero revisa que el equipo exista
+                res.status = 404; // no encontrado
+                res.set_content(mensaje("No existe un equipo con ese id"), "application/json");
+                return;
+            }
+            res.set_content(aJsonLista(ctrl.listarMantenimientos(id)), "application/json");
+        });
+
+        // POST /equipos -> registra (CREATE). Sin datos, registra este PC
+        srv.Post("/equipos", [this](const httplib::Request& req, httplib::Response& res) {
+            Equipo e;
+            if (req.has_param("serie")) {
+                e.tipo   = req.get_param_value("tipo");
+                e.marca  = req.get_param_value("marca");
+                e.serie  = req.get_param_value("serie");
+                e.estado = req.get_param_value("estado");
+            } else {
+                e = ctrl.leerEquipoDelPC();
+            }
+            res.set_content(mensaje(ctrl.registrar(e)), "application/json");
+        });
+
+        // PUT /equipos/:id -> cambia el estado (UPDATE)
+        srv.Put("/equipos/:id", [this](const httplib::Request& req, httplib::Response& res) {
+            int id = std::stoi(req.path_params.at("id"));
+            std::string estado = req.get_param_value("estado");
+            res.set_content(mensaje(ctrl.actualizarEstado(id, estado)), "application/json");
+        });
+
+        // DELETE /equipos/:id -> elimina (DELETE)
+        srv.Delete("/equipos/:id", [this](const httplib::Request& req, httplib::Response& res) {
+            int id = std::stoi(req.path_params.at("id"));
+            res.set_content(mensaje(ctrl.eliminar(id)), "application/json");
+        });
+
+        std::cout << "Api en http://localhost:" << puerto << std::endl;
+        srv.listen("0.0.0.0", puerto); // se queda escuchando hasta cerrar el programa
+    }
+};
