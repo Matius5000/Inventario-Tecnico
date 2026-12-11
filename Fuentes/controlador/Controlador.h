@@ -6,34 +6,35 @@
 #include "../modelo/Equipo.h"
 #include "../modelo/Mantenimiento.h"
 
-class Controlador { // decide qué hacer: valida y le pide el trabajo a BaseDatos
+class Controlador {
 private:
     BaseDatos& bd; // referencia a la base de datos (no una copia)
 
     // Ejecuta un comando de Windows y devuelve lo que escribió en pantalla
-    std::string ejecutarComando(const char* comando) {
-        std::string resultado;             // aquí se va juntando la respuesta
-        char buffer[256];                  // espacio temporal para leer por pedazos
+    std::string ejecutarComando(const char* comando) { // const char* = texto al estilo C, que es lo que pide _popen
+        std::string resultado;
+        char buffer[256];
         FILE* tubo = _popen(comando, "r"); // ejecuta el comando y abre un "tubo" para leer su salida
-        while (fgets(buffer, sizeof(buffer), tubo)) {
-            resultado += buffer;           // lee hasta que se acabe
+        if (!tubo) return "";
+        while (fgets(buffer, sizeof(buffer), tubo)) { // fgets lee un pedazo por vuelta y da NULL cuando ya no hay más
+            resultado += buffer;
         }
-        _pclose(tubo);                     // cierra el tubo
-        while (!resultado.empty() && (resultado.back() == '\n' || resultado.back() == '\r')) {
-            resultado.pop_back();          // quita los saltos de línea del final
+        _pclose(tubo);
+        while (!resultado.empty() && (resultado.back() == '\n' || resultado.back() == '\r')) { // back() = el último carácter del texto
+            resultado.pop_back();
         }
         return resultado;
     }
 
 public:
-    Controlador(BaseDatos& base) : bd(base) {}
+    Controlador(BaseDatos& base) : bd(base) {} // ": bd(base)" guarda la referencia antes de entrar al constructor (las referencias se inicializan así)
 
     // Lee los datos reales de este PC (con PowerShell) y arma un Equipo
     Equipo leerEquipoDelPC() {
         Equipo e;
-        e.tipo   = "Laptop";
-        e.marca  = ejecutarComando("powershell -Command \"(Get-CimInstance Win32_ComputerSystem).Manufacturer\""); // fabricante
-        e.serie  = ejecutarComando("powershell -Command \"(Get-CimInstance Win32_BIOS).SerialNumber\"");           // número de serie
+        e.tipo   = "Laptop"; // valor fijo: PowerShell no dice el tipo de equipo
+        e.marca  = ejecutarComando("powershell -Command \"(Get-CimInstance Win32_ComputerSystem).Manufacturer\"");
+        e.serie  = ejecutarComando("powershell -Command \"(Get-CimInstance Win32_BIOS).SerialNumber\"");
         e.estado = "Nuevo";
         return e;
     }
@@ -49,12 +50,10 @@ public:
         return "Error al guardar";
     }
 
-    // READ: todos los equipos
     std::vector<Equipo> listar() {
         return bd.listar();
     }
 
-    // READ: mantenimientos de un equipo
     std::vector<Mantenimiento> listarMantenimientos(int equipoId) {
         return bd.listarMantenimientos(equipoId);
     }

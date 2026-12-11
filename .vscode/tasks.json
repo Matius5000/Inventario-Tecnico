@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Compilar SQLite",
+      "type": "process",
+      "command": "gcc",
+      "args": [
+        "-c",
+        "Librerias/sqlite3.c",
+        "-o",
+        "Librerias/sqlite3.o"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "Compilar inventario",
+      "type": "process",
+      "command": "g++",
+      "args": [
+        "-std=c++17",
+        "-D_WIN32_WINNT=0x0A00",
+        "-g",
+        "-I",
+        "Librerias",
+        "Fuentes/main.cpp",
+        "Librerias/sqlite3.o",
+        "-static",
+        "-lws2_32",
+        "-o",
+        "inventario.exe"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "Compilar SQLite",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$gcc"
+    }
+  ]
+}

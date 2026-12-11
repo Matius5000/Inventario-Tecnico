@@ -1,11 +1,11 @@
-#pragma once      // evita que se incluya dos veces
-#include <string> // para poder usar std::string
+#pragma once // evita que se incluya dos veces
+#include <string>
 
-class Equipo { // un equipo del inventario (una fila de la tabla equipos)
+class Equipo {
 public:
-    int id;             // id del equipo (llave primaria)
-    std::string tipo;   // Laptop, Escritorio, Impresora...
-    std::string marca;  // fabricante
+    int id; // id del equipo (llave primaria)
+    std::string tipo;
+    std::string marca;
     std::string serie;  // número de serie (no se puede repetir)
-    std::string estado; // Nuevo, Usado, En reparación...
+    std::string estado;
 };

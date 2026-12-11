@@ -4,7 +4,7 @@
 #include "../controlador/Controlador.h"
 #include "../api/Api.h"
 
-class Menu { // la vista: lo que ve el usuario y lo que escribe
+class Menu {
 private:
     Controlador& ctrl; // referencia al controlador (no una copia)
 
@@ -21,12 +21,11 @@ private:
     }
 
 public:
-    // Constructor: recibe el controlador con el que va a trabajar
     Menu(Controlador& c) : ctrl(c) {}
 
     void mostrar() {
         int opcion = -1;
-        while (opcion != 0) { // se repite hasta que el usuario elija 0
+        while (opcion != 0) {
             std::cout << "\n=== INVENTARIO TECNICO ===" << std::endl;
             std::cout << "1. Registrar este PC" << std::endl;
             std::cout << "2. Listar equipos" << std::endl;
@@ -57,8 +56,8 @@ public:
                 int id = leerNumero();
                 std::cout << ctrl.eliminar(id) << std::endl;
             } else if (opcion == 5) {   // API REST
-                Api api(ctrl);           // la API usa el mismo controlador
-                api.iniciar(8080);       // se queda escuchando (Ctrl+C para cerrar)
+                Api api(ctrl);
+                api.iniciar(8080); // se queda escuchando (Ctrl+C para cerrar)
             } else if (opcion != 0) {
                 std::cout << "Opcion no valida" << std::endl;
             }

@@ -1,12 +1,12 @@
-#pragma once      // evita que se incluya dos veces
-#include <string> // para poder usar std::string
+#pragma once
+#include <string>
 
-class Mantenimiento { // un mantenimiento que se le hizo a un equipo
+class Mantenimiento {
 public:
-    int id;                  // id del mantenimiento
-    int equipoId;            // id del equipo al que pertenece (llave foránea)
-    std::string fecha;       // fecha en formato AAAA-MM-DD
-    std::string descripcion; // qué se le hizo o qué falla
-    std::string tecnico;     // quién lo atendió
-    bool resuelto;           // true = resuelto, false = pendiente
+    int id;
+    int equipoId; // id del equipo al que pertenece (llave foránea)
+    std::string fecha;
+    std::string descripcion;
+    std::string tecnico;
+    bool resuelto;
 };

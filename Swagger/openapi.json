@@ -24,8 +24,8 @@
       },
       "post": {
         "tags": ["Equipos"],
-        "summary": "Registrar un equipo (CREATE)",
-        "description": "Si se envia la serie, guarda el equipo con los datos del formulario. Si se envia vacio, lee los datos de este PC (marca y serie reales) y lo registra. Una serie repetida se rechaza.",
+        "summary": "Registrar un equipo con sus datos",
+        "description": "Envia la marca y la serie para registrar un equipo manualmente. Para detectar el PC donde corre la API desde Swagger, usa POST /equipos/este-pc. Una serie repetida se rechaza.",
         "requestBody": {
           "required": false,
           "content": {
@@ -45,6 +45,19 @@
         "responses": {
           "200": {
             "description": "Mensaje: 'Equipo guardado', 'Ese equipo ya estaba registrado (serie repetida)' o 'Error: la marca y la serie son obligatorias'",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Mensaje" } } }
+          }
+        }
+      }
+    },
+    "/equipos/este-pc": {
+      "post": {
+        "tags": ["Equipos"],
+        "summary": "Registrar este PC automaticamente",
+        "description": "Lee el fabricante y el numero de serie de Windows en el PC donde se ejecuta la API. Pulsa Try it out y Execute sin introducir datos.",
+        "responses": {
+          "200": {
+            "description": "Mensaje con el resultado del registro o el motivo por el que no se pudo guardar.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Mensaje" } } }
           }
         }
