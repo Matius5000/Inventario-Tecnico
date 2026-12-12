@@ -154,4 +154,4 @@ INSERT INTO movimientos (id, equipo_id, origen_id, destino_id, usuario_id, fecha
 (8, 16, 1, 8, 4, '2026-08-15', 'Reparado, enviado a Cali'),
 (9, 20, 7, 1, 2, '2026-09-01', 'Se reinicia solo, va a bodega');
 
-PRAGMA user_version = 2;
+PRAGMA user_version = 1;
