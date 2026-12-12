@@ -33,12 +33,53 @@ private:
         return v;
     }
 
+    // Reconstruye ubicaciones para retirar el CHECK sin cambiar los ID referenciados.
+    void migrarPisos() {
+        sqlite3_exec(db, "PRAGMA foreign_keys = OFF;", nullptr, nullptr, nullptr);
+        char* error = nullptr;
+        int rc = sqlite3_exec(db, "BEGIN IMMEDIATE;", nullptr, nullptr, &error);
+        if (rc == SQLITE_OK && version() == 1) {
+            rc = sqlite3_exec(db, R"SQL(
+                CREATE TABLE ubicaciones_nueva (
+                    id INTEGER PRIMARY KEY,
+                    sede_id INTEGER NOT NULL,
+                    codigo TEXT NOT NULL UNIQUE,
+                    nombre TEXT NOT NULL,
+                    piso INTEGER,
+                    FOREIGN KEY (sede_id) REFERENCES sedes(id)
+                );
+                INSERT INTO ubicaciones_nueva (id, sede_id, codigo, nombre, piso)
+                    SELECT id, sede_id, codigo, nombre, piso FROM ubicaciones;
+                DROP TABLE ubicaciones;
+                ALTER TABLE ubicaciones_nueva RENAME TO ubicaciones;
+                PRAGMA user_version = 2;
+            )SQL", nullptr, nullptr, &error);
+            if (rc == SQLITE_OK) {
+                sqlite3_stmt* revision = nullptr;
+                rc = sqlite3_prepare_v2(db, "PRAGMA foreign_key_check;", -1, &revision, nullptr);
+                if (rc == SQLITE_OK) rc = sqlite3_step(revision);
+                sqlite3_finalize(revision);
+                if (rc == SQLITE_DONE) rc = SQLITE_OK;
+            }
+        }
+        if (rc == SQLITE_OK) rc = sqlite3_exec(db, "COMMIT;", nullptr, nullptr, &error);
+        if (rc != SQLITE_OK) {
+            sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+            std::cerr << "Error al migrar los pisos: "
+                      << (error ? error : "fallo en la revision de llaves foraneas") << "\n";
+        }
+        sqlite3_free(error);
+        sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nullptr, nullptr, nullptr);
+    }
+
 public:
     BaseDatos(const char* archivo) {
         sqlite3_open(archivo, &db); // abre el archivo (si no existe, lo crea)
         sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nullptr, nullptr, nullptr); // activa las llaves foráneas en cada conexión
 
-        if (version() != 0) { // version 0 = base nueva. Si no es 0, ya tiene tablas y datos
+        int versionActual = version();
+        if (versionActual == 1) migrarPisos();
+        if (versionActual != 0) { // version 0 = base nueva
             return;
         }
 

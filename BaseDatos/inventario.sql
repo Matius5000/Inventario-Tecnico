@@ -11,7 +11,7 @@ CREATE TABLE ubicaciones (
     sede_id INTEGER NOT NULL,      -- a que sede pertenece
     codigo TEXT NOT NULL UNIQUE,   -- ej: NOR-101
     nombre TEXT NOT NULL,
-    piso INTEGER CHECK (piso >= 0), -- el piso no puede ser negativo
+    piso INTEGER,                  -- los pisos negativos representan sotanos
     FOREIGN KEY (sede_id) REFERENCES sedes(id)
 );
 
@@ -154,4 +154,4 @@ INSERT INTO movimientos (id, equipo_id, origen_id, destino_id, usuario_id, fecha
 (8, 16, 1, 8, 4, '2026-08-15', 'Reparado, enviado a Cali'),
 (9, 20, 7, 1, 2, '2026-09-01', 'Se reinicia solo, va a bodega');
 
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
