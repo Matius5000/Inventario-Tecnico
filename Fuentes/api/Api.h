@@ -31,7 +31,7 @@ private:
                ",\"resuelto\":"      + (m.resuelto ? "true" : "false") + "}"; // condición ? valor_si : valor_no
     }
 
-    std::string cadenaJson(const std::string& valor) {
+    std::string cadenaJson(const std::string& valor) { // pone el texto entre comillas y escapa " \ y caracteres de control
         const char* hex = "0123456789abcdef";
         std::string json = "\"";
         for (unsigned char caracter : valor) {
@@ -54,13 +54,13 @@ private:
                ",\"sede_id\":" + std::to_string(ubicacion.sedeId) +
                ",\"codigo\":" + cadenaJson(ubicacion.codigo) +
                ",\"nombre\":" + cadenaJson(ubicacion.nombre) +
-               ",\"piso\":" + (ubicacion.piso ? std::to_string(*ubicacion.piso) : "null") + "}";
+               ",\"piso\":" + (ubicacion.piso ? std::to_string(*ubicacion.piso) : "null") + "}"; // piso es opcional: si no tiene valor sale null
     }
 
     bool leerEntero(const std::string& texto, std::int64_t& valor) {
         const char* fin = texto.data() + texto.size();
-        const auto resultado = std::from_chars(texto.data(), fin, valor);
-        return resultado.ec == std::errc{} && resultado.ptr == fin;
+        const auto resultado = std::from_chars(texto.data(), fin, valor); // from_chars convierte texto a número sin excepciones
+        return resultado.ec == std::errc{} && resultado.ptr == fin; // válido solo si no hubo error y se leyó todo el texto
     }
 
     bool textoRequerido(const std::string& texto) {
@@ -140,7 +140,7 @@ public:
             res.set_content(html, "text/html");
         });
 
-        // GET /equipos -> lista todos (READ)
+        // GET y POST /ubicaciones -> lista y registra ubicaciones (sede, código, nombre y piso)
         srv.Get("/ubicaciones", [this](const httplib::Request&, httplib::Response& res) {
             std::vector<Ubicacion> ubicaciones;
             if (!ctrl.listarUbicaciones(ubicaciones)) {
@@ -185,6 +185,7 @@ public:
             }
         });
 
+        // GET /equipos -> lista todos (READ)
         srv.Get("/equipos", [this](const httplib::Request& req, httplib::Response& res) {
             res.set_content(aJsonLista(ctrl.listar()), "application/json");
         });
