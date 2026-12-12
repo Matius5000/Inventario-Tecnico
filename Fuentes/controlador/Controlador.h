@@ -54,6 +54,14 @@ public:
         return bd.listar();
     }
 
+    int registrarUbicacion(const Ubicacion& ubicacion) {
+        return bd.insertarUbicacion(ubicacion);
+    }
+
+    bool listarUbicaciones(std::vector<Ubicacion>& ubicaciones) {
+        return bd.listarUbicaciones(ubicaciones);
+    }
+
     std::vector<Mantenimiento> listarMantenimientos(int equipoId) {
         return bd.listarMantenimientos(equipoId);
     }

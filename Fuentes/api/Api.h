@@ -4,6 +4,7 @@
 #include <vector>
 #include <fstream>
 #include <sstream>
+#include <charconv>
 #include "httplib.h" // cpp-httplib: librería de servidor web en un solo archivo
 #include "../controlador/Controlador.h"
 
@@ -28,6 +29,43 @@ private:
                ",\"descripcion\":\"" + m.descripcion + "\"" +
                ",\"tecnico\":\""     + m.tecnico     + "\"" +
                ",\"resuelto\":"      + (m.resuelto ? "true" : "false") + "}"; // condición ? valor_si : valor_no
+    }
+
+    std::string cadenaJson(const std::string& valor) {
+        const char* hex = "0123456789abcdef";
+        std::string json = "\"";
+        for (unsigned char caracter : valor) {
+            if (caracter == '"' || caracter == '\\') {
+                json += '\\';
+                json += caracter;
+            } else if (caracter < 0x20) {
+                json += "\\u00";
+                json += hex[caracter >> 4];
+                json += hex[caracter & 0x0f];
+            } else {
+                json += caracter;
+            }
+        }
+        return json + "\"";
+    }
+
+    std::string aJson(const Ubicacion& ubicacion) {
+        return "{\"id\":" + std::to_string(ubicacion.id) +
+               ",\"sede_id\":" + std::to_string(ubicacion.sedeId) +
+               ",\"codigo\":" + cadenaJson(ubicacion.codigo) +
+               ",\"nombre\":" + cadenaJson(ubicacion.nombre) +
+               ",\"piso\":" + (ubicacion.piso ? std::to_string(*ubicacion.piso) : "null") + "}";
+    }
+
+    bool leerEntero(const std::string& texto, std::int64_t& valor) {
+        const char* fin = texto.data() + texto.size();
+        const auto resultado = std::from_chars(texto.data(), fin, valor);
+        return resultado.ec == std::errc{} && resultado.ptr == fin;
+    }
+
+    bool textoRequerido(const std::string& texto) {
+        return texto.find_first_not_of(" \t\r\n") != std::string::npos &&
+               texto.find('\0') == std::string::npos;
     }
 
     std::string mensaje(const std::string& texto) {
@@ -103,6 +141,50 @@ public:
         });
 
         // GET /equipos -> lista todos (READ)
+        srv.Get("/ubicaciones", [this](const httplib::Request&, httplib::Response& res) {
+            std::vector<Ubicacion> ubicaciones;
+            if (!ctrl.listarUbicaciones(ubicaciones)) {
+                res.status = 500;
+                res.set_content(mensaje("Error al listar ubicaciones"), "application/json");
+                return;
+            }
+            res.set_content(aJsonLista(ubicaciones), "application/json");
+        });
+
+        srv.Post("/ubicaciones", [this](const httplib::Request& req, httplib::Response& res) {
+            Ubicacion ubicacion;
+            ubicacion.codigo = req.get_param_value("codigo");
+            ubicacion.nombre = req.get_param_value("nombre");
+            if (!leerEntero(req.get_param_value("sede_id"), ubicacion.sedeId) ||
+                ubicacion.sedeId <= 0 || !textoRequerido(ubicacion.codigo) ||
+                !textoRequerido(ubicacion.nombre)) {
+                res.status = 400;
+                res.set_content(mensaje("Se requiere una sede_id positiva, codigo y nombre"), "application/json");
+                return;
+            }
+            const std::string piso = req.get_param_value("piso");
+            if (!piso.empty()) {
+                std::int64_t valor = 0;
+                if (!leerEntero(piso, valor)) {
+                    res.status = 400;
+                    res.set_content(mensaje("El piso debe ser un numero entero"), "application/json");
+                    return;
+                }
+                ubicacion.piso = valor;
+            }
+            const int rc = ctrl.registrarUbicacion(ubicacion);
+            if (rc == SQLITE_DONE) {
+                res.status = 201;
+                res.set_content(mensaje("Ubicacion guardada"), "application/json");
+            } else if (rc == SQLITE_CONSTRAINT) {
+                res.status = 409;
+                res.set_content(mensaje("El codigo ya existe o la sede no existe"), "application/json");
+            } else {
+                res.status = 500;
+                res.set_content(mensaje("Error al guardar la ubicacion"), "application/json");
+            }
+        });
+
         srv.Get("/equipos", [this](const httplib::Request& req, httplib::Response& res) {
             res.set_content(aJsonLista(ctrl.listar()), "application/json");
         });

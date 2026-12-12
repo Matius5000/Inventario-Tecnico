@@ -8,9 +8,54 @@
   "servers": [ { "url": "/" } ],
   "tags": [
     { "name": "Equipos", "description": "CRUD de equipos" },
-    { "name": "Mantenimientos", "description": "Mantenimientos de cada equipo" }
+    { "name": "Mantenimientos", "description": "Mantenimientos de cada equipo" },
+    { "name": "Ubicaciones", "description": "Salas y oficinas de cada sede" }
   ],
   "paths": {
+    "/ubicaciones": {
+      "get": {
+        "tags": ["Ubicaciones"],
+        "summary": "Listar ubicaciones",
+        "responses": {
+          "200": {
+            "description": "Ubicaciones guardadas",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Ubicacion" } } } }
+          },
+          "500": { "description": "Error al consultar la base de datos" }
+        }
+      },
+      "post": {
+        "tags": ["Ubicaciones"],
+        "summary": "Crear una ubicacion",
+        "description": "Usa un ID de sede existente y un codigo unico. Los pisos negativos representan sotanos.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["sede_id", "codigo", "nombre"],
+                "properties": {
+                  "sede_id": { "type": "integer", "format": "int64", "minimum": 1, "example": 1 },
+                  "codigo": { "type": "string", "example": "SOT-01" },
+                  "nombre": { "type": "string", "example": "Sótano" },
+                  "piso": { "type": "integer", "format": "int64", "example": -1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ubicacion guardada",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Mensaje" } } }
+          },
+          "400": { "description": "Formulario incompleto o valor invalido" },
+          "409": { "description": "Codigo repetido o sede inexistente" },
+          "500": { "description": "Error al guardar en la base de datos" }
+        }
+      }
+    },
     "/equipos": {
       "get": {
         "tags": ["Equipos"],
@@ -126,6 +171,17 @@
       "IdEquipo": { "name": "id", "in": "path", "required": true, "description": "id del equipo", "schema": { "type": "integer", "example": 1 } }
     },
     "schemas": {
+      "Ubicacion": {
+        "type": "object",
+        "required": ["id", "sede_id", "codigo", "nombre", "piso"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "sede_id": { "type": "integer", "format": "int64" },
+          "codigo": { "type": "string" },
+          "nombre": { "type": "string" },
+          "piso": { "type": "integer", "format": "int64", "nullable": true }
+        }
+      },
       "Equipo": {
         "type": "object",
         "properties": {

@@ -7,6 +7,7 @@
 #include "sqlite3.h"
 #include "../modelo/Equipo.h"
 #include "../modelo/Mantenimiento.h"
+#include "../modelo/Ubicacion.h"
 
 class BaseDatos {
 private:
@@ -100,6 +101,40 @@ public:
 
     ~BaseDatos() {
         sqlite3_close(db);
+    }
+
+    int insertarUbicacion(const Ubicacion& ubicacion) {
+        sqlite3_stmt* stmt = nullptr;
+        const char* sql = "INSERT INTO ubicaciones (sede_id, codigo, nombre, piso) VALUES (?, ?, ?, ?);";
+        int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+        if (rc != SQLITE_OK) return rc;
+        rc = sqlite3_bind_int64(stmt, 1, ubicacion.sedeId);
+        if (rc == SQLITE_OK) rc = sqlite3_bind_text(stmt, 2, ubicacion.codigo.c_str(), -1, SQLITE_TRANSIENT);
+        if (rc == SQLITE_OK) rc = sqlite3_bind_text(stmt, 3, ubicacion.nombre.c_str(), -1, SQLITE_TRANSIENT);
+        if (rc == SQLITE_OK && ubicacion.piso) rc = sqlite3_bind_int64(stmt, 4, *ubicacion.piso);
+        if (rc == SQLITE_OK) rc = sqlite3_step(stmt);
+        sqlite3_finalize(stmt);
+        return rc;
+    }
+
+    bool listarUbicaciones(std::vector<Ubicacion>& ubicaciones) {
+        sqlite3_stmt* stmt = nullptr;
+        const char* sql = "SELECT id, sede_id, codigo, nombre, piso FROM ubicaciones ORDER BY id;";
+        int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+        if (rc != SQLITE_OK) return false;
+        while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+            Ubicacion ubicacion;
+            ubicacion.id = sqlite3_column_int64(stmt, 0);
+            ubicacion.sedeId = sqlite3_column_int64(stmt, 1);
+            ubicacion.codigo = texto(stmt, 2);
+            ubicacion.nombre = texto(stmt, 3);
+            if (sqlite3_column_type(stmt, 4) != SQLITE_NULL) {
+                ubicacion.piso = sqlite3_column_int64(stmt, 4);
+            }
+            ubicaciones.push_back(ubicacion);
+        }
+        sqlite3_finalize(stmt);
+        return rc == SQLITE_DONE;
     }
 
     // CREATE: devuelve el código de SQLite (DONE = guardado, CONSTRAINT = repetido)
